@@ -1,19 +1,25 @@
-export const generateTestCases = async (
-  requirement: string,
-  testType: string
-) => {
-  const response = await fetch("http://localhost:5000/api/generate", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ requirement, testType }),
-  });
+import { request } from "./http";
 
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.error || "Failed to generate test cases");
-  }
-
-  return response.json();
+export type Project = {
+  id: number;
+  name: string;
+  description: string | null;
+  userId: number;
+  createdAt: string;
+  updatedAt: string;
 };
+
+export function getProjects() {
+  return request<Project[]>("/api/projects");
+}
+
+export function getProject(projectId: number) {
+  return request<Project>(`/api/projects/${projectId}`);
+}
+
+export function createProject(name: string, description: string) {
+  return request<Project>("/api/projects", {
+    method: "POST",
+    body: { name, description },
+  });
+}

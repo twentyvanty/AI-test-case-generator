@@ -1,100 +1,90 @@
+// Must be the first import so .env is loaded before other modules read process.env
+import "dotenv/config";
+
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
-import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
+import swaggerUi from "swagger-ui-express";
 
-dotenv.config();
+import userRoutes from "./routes/user.routes.js";
+import projectRoutes from "./routes/project.routes.js";
+import requirementRoutes from "./routes/requirement.routes.js";
+import documentRoutes from "./routes/document.routes.js";
+import scenarioRoutes from "./routes/scenario.routes.js";
+import trashRoutes from "./routes/trash.routes.js";
+import testCaseRoutes from "./routes/test-case.routes.js";
+import defectRoutes from "./routes/defect.routes.js";
+import reportRoutes from "./routes/report.routes.js";
+import historyRoutes from "./routes/history.routes.js";
+import { purgeExpired } from "./services/trash.service.js";
+import { openapiSpec } from "./docs/openapi.js";
+import { keycloakClientId } from "./config/keycloak.js";
+import { assertRealProvidersInProduction } from "./ai/providers/index.js";
+
+// Never serve mock AI output in production (e.g. a missing API key)
+try {
+  assertRealProvidersInProduction();
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 
 const app = express();
+
 app.use(cors());
 app.use(express.json());
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-
-// 1. สร้าง Schema แบบ "ครอบจักรวาล" (รองรับทั้ง BDD และ TDD)
-const universalSchema = {
-  description: "List of test cases",
-  type: SchemaType.ARRAY,
-  items: {
-    type: SchemaType.OBJECT,
-    properties: {
-      title: { type: SchemaType.STRING },
-      setup: { type: SchemaType.STRING, description: "Only for TDD: Mock data or setup code" },
-      steps: { 
-        type: SchemaType.ARRAY, 
-        items: { type: SchemaType.STRING } 
+// API docs: UI at /api/docs, raw OpenAPI spec at /api/docs.json
+app.get("/api/docs.json", (req, res) => res.json(openapiSpec));
+app.use(
+  "/api/docs",
+  swaggerUi.serve,
+  swaggerUi.setup(openapiSpec, {
+    customSiteTitle: "AI Test Case Generator API",
+    swaggerOptions: {
+      persistAuthorization: true,
+      // "Authorize" → Keycloak login using the frontend's public client
+      initOAuth: {
+        clientId: keycloakClientId,
+        scopes: ["openid"],
+        usePkceWithAuthorizationCodeGrant: true,
       },
-      assertion: { type: SchemaType.STRING, description: "Only for TDD: code assertion like expect()" },
-      expected: { type: SchemaType.STRING },
     },
-    // กำหนดฟิลด์ที่ "ต้องมีเสมอ" ส่วน setup/assertion ปล่อยให้เป็น optional ได้
-    required: ["title", "steps", "expected"],
-  },
-};
+  })
+);
 
-const model = genAI.getGenerativeModel({
-  model: "gemini-2.5-flash", // แนะนำให้ใช้ 1.5-flash เพื่อความเสถียรครับ
-  generationConfig: {
-    responseMimeType: "application/json",
-    responseSchema: universalSchema,
-  },
-});
+app.use("/api", userRoutes);
+app.use("/api/projects", projectRoutes);
+app.use("/api/projects/:projectId/requirements", requirementRoutes);
+app.use("/api/projects/:projectId/requirements/:number", scenarioRoutes);
+app.use("/api/projects/:projectId/requirements/:number", testCaseRoutes);
+app.use("/api/projects/:projectId/requirements/:number", defectRoutes);
+app.use("/api/projects/:projectId/requirements/:number", reportRoutes);
+app.use("/api/documents", documentRoutes);
+app.use("/api/trash", trashRoutes);
+app.use("/api/history", historyRoutes);
 
-app.post("/api/generate", async (req, res) => {
-  try {
-    const { requirement, testType } = req.body;
+const PORT = process.env.PORT || 5001;
 
-    if (!requirement || !testType) {
-      return res.status(400).json({ error: "Missing requirement or testType" });
-    }
-
-    // 2. ปรับตัวแปรคำสั่งตามประเภทที่เลือก
-    let instructions = "";
-  if (testType === 'TDD') {
-  instructions = `
-    TASK: Generate a TDD (Test-Driven Development) workflow.
-    STRICT RULES:
-    1. You must output THREE separate code blocks.
-    2. Phase 1: [RED] - Write only the failing test case. Explain why it fails (e.g., function not defined).
-    3. Phase 2: [GREEN] - Write the simplest possible code to pass the RED test. 
-    4. Phase 3: [REFACTOR] - Clean up the GREEN code for production standards.
-    
-    GOAL: Isolated unit testing with mocked dependencies and a rapid feedback loop.
-    FORMAT: Use Markdown headers for each phase.
-  `;
-} else {
-  instructions = `
-    TASK: Generate BDD (Behavior-Driven Development) Test Cases.
-    STRICT RULES:
-    1. Act as a PO and QA. 
-    2. Use 'Specification by Example' to meet business goals.
-    3. Every test case MUST follow the Gherkin format: 
-       - Given [Initial context]
-       - When [Action taken]
-       - Then [Expected result]
-    4. Provide one 'Happy Path' and one 'Negative/Edge Case'.
-    
-    GOAL: Integration-level behavior verification.
-    FORMAT: Use a clear list or table format.
-  `;
-}
-
-    const prompt = `Generate ${testType} test cases for: ${requirement}. Instructions: ${instructions}`;
-
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
-
-    // 3. ส่งข้อมูลกลับ
-    const parsedData = JSON.parse(text);
-    res.json(parsedData);
-
-  } catch (error) {
-    console.error("❌ Gemini Error:", error);
-    res.status(500).json({ error: "Server failed to process AI response", details: error.message });
-  }
-});
-
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
 });
+
+// An AI generation with retries can take several minutes; Node's default
+// (5 min) would cut it off, so allow up to 10 min per request.
+server.requestTimeout = 10 * 60 * 1000;
+
+// "Recently deleted": remove items deleted more than 7 days ago, now and every hour
+async function purge() {
+  try {
+    const removed = await purgeExpired();
+
+    if (Object.values(removed).some((count) => count > 0)) {
+      console.log("🗑️  Removed for good (deleted over 7 days ago):", removed);
+    }
+  } catch (error) {
+    console.error("Purge of deleted items failed:", error);
+  }
+}
+
+purge();
+setInterval(purge, 60 * 60 * 1000).unref();

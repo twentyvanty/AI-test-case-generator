@@ -1,68 +1,70 @@
-/* :root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+@import "tailwindcss";
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
+/* Design tokens — every color/font used by the UI is defined here.
+   Use them as Tailwind classes, e.g. bg-ink, text-brand-strong, font-heading. */
+@theme {
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Space Grotesk", "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+  --color-ink: #1f232b;
+  --color-ink-soft: #3a3f4a;
 
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
+  --color-brand: #69a89f;
+  --color-brand-strong: #3f8f80;
+  --color-brand-soft: #d9ece8;
+
+  --color-success: #3f8f55;
+  --color-warning: #c08a3e;
+  --color-danger: #b5485a;
+
+  --color-track: #e9eaee;
 }
 
 body {
-  margin: 0;
-  display: flex;
-  place-items: center;
-  min-width: 320px;
   min-height: 100vh;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background-color: #eceef3;
+  background-image:
+    radial-gradient(ellipse at 0% 0%, #c6e0dc 0%, transparent 45%),
+    radial-gradient(ellipse at 100% 100%, #dcd8ea 0%, transparent 50%),
+    linear-gradient(135deg, #e3ecef 0%, #e9ebf1 50%, #e6e4ef 100%);
+  background-attachment: fixed;
 }
 
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
+/* Focus: no outline after a mouse click (some browsers draw a blue box there),
+   but a soft brand ring when moving with the keyboard, so it stays accessible. */
+:focus:not(:focus-visible) {
+  outline: none;
 }
 
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
-  cursor: pointer;
-  transition: border-color 0.25s;
-}
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
+/* Printing / Save as PDF (the Step 5 report; the menus hide themselves with
+   print:hidden): white page, colours kept, sections not split where avoidable */
+@media print {
+  @page {
+    margin: 14mm;
   }
-  a:hover {
-    color: #747bff;
+
+  body {
+    background: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
-  button {
-    background-color: #f9f9f9;
+
+  .report-section {
+    break-inside: avoid;
+    box-shadow: none;
+    backdrop-filter: none;
+    background-color: #fff;
   }
-} */
+
+  .report-trace {
+    break-inside: avoid;
+  }
+}

@@ -1,45 +1,43 @@
-import { useState } from "react";
-import GeneratePage from "./pages/GeneratePage";
-import ResultPage from "./pages/ResultPage";
-import LoadingSpinner from "./components/common/LoadingSpinner";
-import { generateTestCases } from "./services/api";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "./auth/AuthContext";
+import AppLayout from "./components/layout/AppLayout";
+import ComingSoonPage from "./pages/ComingSoonPage";
+import DashboardPage from "./pages/DashboardPage";
+import HistoryPage from "./pages/HistoryPage";
+import LoginPage from "./pages/LoginPage";
+import ProjectPage from "./pages/ProjectPage";
+import RequirementPage from "./pages/RequirementPage";
+import WorkspacePage from "./pages/WorkspacePage";
 
 function App() {
-  const [step, setStep] = useState("input"); // input, loading, result
-  const [testCases, setTestCases] = useState([]);
-  const [config, setConfig] = useState({ requirement: "", testType: "TDD" });
+  const { isAuthenticated } = useAuth();
 
-  const handleGenerate = async (requirement: string, testType: string) => {
-    try {
-      setConfig({ requirement, testType });
-      setStep("loading");
-      const data = await generateTestCases(requirement, testType);
-      setTestCases(data);
-      setStep("result");
-    } catch (err) {
-      alert("Error: " + err);
-      setStep("input");
-    }
-  };
+  if (!isAuthenticated) {
+    return <LoginPage />;
+  }
 
   return (
-    <div className="glass-card">
-      {step === "input" && <GeneratePage onGenerate={handleGenerate} />}
-      
-      {step === "loading" && (
-        <div className="loading-view fade-in">
-          <LoadingSpinner />
-        </div>
-      )}
+    <BrowserRouter>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/workspace" element={<WorkspacePage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route
+            path="/account"
+            element={<ComingSoonPage titleKey="nav.account" />}
+          />
+          <Route path="/projects/:projectId" element={<ProjectPage />} />
+          <Route
+            path="/projects/:projectId/requirements/:requirementNumber"
+            element={<RequirementPage />}
+          />
+        </Route>
 
-      {step === "result" && (
-        <ResultPage 
-          data={testCases} 
-          testType={config.testType} 
-          onBack={() => setStep("input")} 
-        />
-      )}
-    </div>
+        {/* Unknown URLs go back to the dashboard */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 
