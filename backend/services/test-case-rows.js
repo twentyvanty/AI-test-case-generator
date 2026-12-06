@@ -9,9 +9,12 @@ export function scenariosWithoutCases(scenarios, counts) {
 }
 
 // How many test cases one AI request may be asked for. The answer's length is
-// what makes a request slow: on free models ~13 cases took 55 s in English but
-// 101 s in Thai (the limit is 120 s), and 26 timed out (AI Test Log, Test 4).
-export const MAX_CASES_PER_BATCH = 8;
+// what makes a request slow (the limit per call is 120 s). It was 8 on free
+// models (~13 cases took 101 s in Thai, AI Test Log Test 4). On the paid models
+// the slowest batch of 8 took 55 s (Thai, ~6–7 s per case), so 12 stays near
+// 80 s at worst, and fewer batches resend the shared context (requirement, plan,
+// rules) fewer times: about 10% cheaper on a large requirement (D-041).
+export const MAX_CASES_PER_BATCH = 12;
 
 // Batches asked at the same time. Two halve the wait and stay far below
 // OpenRouter's 20 requests a minute; more would mostly add "busy" answers from a
@@ -23,7 +26,7 @@ const casesOf = (scenario) => scenario.estimatedCases || 3;
 
 // Scenarios → batches of at most maxCases estimated test cases, in order. A
 // scenario that alone asks for more still goes, in a batch of its own.
-// e.g. estimates [3, 3, 4, 3, 9] with 8 → [[3, 3], [4, 3], [9]]
+// e.g. estimates [3, 3, 4, 3, 9] with 12 → [[3, 3, 4], [3, 9]]
 export function toCaseBatches(scenarios, maxCases = MAX_CASES_PER_BATCH) {
   const batches = [];
   let current = [];

@@ -77,18 +77,21 @@ test("AI test cases become rows numbered after the existing ones, grouped by sce
   assert.ok(rows.every((row) => row.runId === 99 && row.requirementId === 7 && row.source === "AI"));
 });
 
-test("scenarios are batched by estimated test cases, at most 8 per AI request", () => {
+test("scenarios are batched by estimated test cases, at most 12 per AI request (D-041)", () => {
   const scenario = (number, estimatedCases) => ({ number, estimatedCases });
   const numbers = (batches) => batches.map((batch) => batch.map((item) => item.number));
 
-  assert.equal(MAX_CASES_PER_BATCH, 8);
-  // The Thai timing test: estimates 3, 3, 4, 3, 3, 4, 3, 3 → 2–3 scenarios per batch
+  assert.equal(MAX_CASES_PER_BATCH, 12);
+  // Estimates 3, 3, 4, 3, 3, 4, 3, 3 → 3 scenarios per batch (10 cases), then the rest
   const thai = [3, 3, 4, 3, 3, 4, 3, 3].map((cases, index) => scenario(index + 1, cases));
-  assert.deepEqual(numbers(toCaseBatches(thai)), [[1, 2], [3, 4], [5, 6], [7, 8]]);
-  // A scenario that alone asks for more than 8 goes in a batch of its own
-  assert.deepEqual(numbers(toCaseBatches([scenario(1, 2), scenario(2, 10), scenario(3, 2)])), [[1], [2], [3]]);
+  assert.deepEqual(numbers(toCaseBatches(thai)), [[1, 2, 3], [4, 5, 6], [7, 8]]);
+  // Exactly 12 fits; a scenario that alone asks for more than 12 goes in a batch of its own
+  assert.deepEqual(numbers(toCaseBatches([scenario(1, 2), scenario(2, 10), scenario(3, 2)])), [[1, 2], [3]]);
+  assert.deepEqual(numbers(toCaseBatches([scenario(1, 2), scenario(2, 13), scenario(3, 2)])), [[1], [2], [3]]);
   // No estimate counts as 3
-  assert.deepEqual(numbers(toCaseBatches([scenario(1, 0), scenario(2, 0), scenario(3, 0)])), [[1, 2], [3]]);
+  assert.deepEqual(numbers(toCaseBatches([0, 0, 0, 0, 0].map((cases, index) => scenario(index + 1, cases)))), [[1, 2, 3, 4], [5]]);
+  // The previous limit still works when passed in
+  assert.deepEqual(numbers(toCaseBatches(thai, 8)), [[1, 2], [3, 4], [5, 6], [7, 8]]);
   assert.deepEqual(toCaseBatches([]), []);
 });
 

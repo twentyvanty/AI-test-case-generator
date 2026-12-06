@@ -363,9 +363,10 @@ export function hasAiNotes(run: RunSummary | null | undefined): run is RunSummar
   );
 }
 
-// Mirrors the backend's batching (services/test-case-rows.js): at most 8
-// estimated cases per AI request, two requests at a time, about 2 minutes each
-const MAX_CASES_PER_BATCH = 8;
+// Mirrors the backend's batching (services/test-case-rows.js): at most 12
+// estimated cases per AI request, two requests at a time, about 2 minutes per pair
+// at worst (generator + validator, with a retry)
+const MAX_CASES_PER_BATCH = 12;
 const PARALLEL_BATCHES = 2;
 
 // Roughly how long generating test cases for these scenarios takes, in minutes

@@ -49,7 +49,7 @@ The **3 attempts are for quality problems only**. Problems with the AI service i
 A test-case answer is the longest the AI writes, so "Generate test cases" doesn't send all scenarios in one request:
 
 - Only scenarios **without** test cases are sent (scenarios with test cases are locked, D-029).
-- They are split into batches of at most **8 estimated test cases** (`MAX_CASES_PER_BATCH` in `services/test-case-rows.js`), usually 2–3 scenarios. Each batch is one full pipeline run (generator + validator, up to 3 attempts) and is saved as its own `GenerationRun`.
+- They are split into batches of at most **12 estimated test cases** (`MAX_CASES_PER_BATCH` in `services/test-case-rows.js`), usually 3–4 scenarios; it was 8 on the free models (D-041). Each batch is one full pipeline run (generator + validator, up to 3 attempts) and is saved as its own `GenerationRun`.
 - **Two batches run at the same time** (`PARALLEL_BATCHES`). Results are saved in scenario order, so TC numbers follow the scenarios.
 - A failed batch stops the generation after its pair. Batches that passed keep their test cases; the remaining scenarios can simply be generated again.
 

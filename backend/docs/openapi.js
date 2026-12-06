@@ -587,7 +587,7 @@ const definition = {
           runs: {
             type: "array",
             items: { $ref: "#/components/schemas/GenerationRun" },
-            description: "One run per batch (at most 8 estimated test cases), in scenario order",
+            description: "One run per batch (at most 12 estimated test cases), in scenario order",
           },
           testCases: {
             type: "array",

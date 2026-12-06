@@ -4,6 +4,21 @@ Newest entries first. Each entry records the goal, what was built, the decisions
 
 ---
 
+## 2026-11-16 — Test-case batches of 12 (D-041)
+
+**Goal.** Fewer batches on the paid models, so the shared context (requirement, plan, rules) is resent less often.
+
+**What was changed**
+- `MAX_CASES_PER_BATCH` 8 → 12 (`services/test-case-rows.js`), and the frontend's time estimate (`services/requirements.ts`). Comments, the OpenAPI text ("usually 3–4 scenarios"), `ai-providers.md` and `architecture.md` updated; D-030 points to D-041.
+- Measured first: the slowest paid batch of 8 took 54.7 s (Terra Pro, Thai), the average 27.5 s; each batch resent about 12,000 generator and 7,000 validator input tokens (Test 17).
+
+**How it was checked**
+- `npm test`: 167 pass (the batching test now uses 12: 3, 3, 4 + 3, 3, 4 + 3, 3; exactly 12 fits; 13 goes alone; the old limit still works when passed in).
+- `batch-check.mjs` with the mock AI: 10 scenarios × 3 cases → 3 batches of 4, 4 and 2 scenarios, saved in order, TC numbers continuous; with `MOCK_FAIL_MODE=busy` it stops after the first pair and saves nothing.
+- Frontend `tsc` and `lint` pass. To be confirmed with one paid run of a large requirement.
+
+---
+
 ## 2026-11-15 — Slice 6d-2b: Finalized versions and printing (Step 5) · Slice 6 done
 
 **Goal.** Let the tester open any finalized version of the report and print or save the report as a PDF (D-040). Last part of Slice 6.
