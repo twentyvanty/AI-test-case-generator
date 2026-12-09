@@ -5,6 +5,8 @@ import { readImagePrompt } from "../prompts/readImage.js";
 import { ProviderAuthError, ProviderUnavailableError } from "../errors.js";
 import { getProviders, withBackupProvider } from "../providers/index.js";
 import { createMockProvider } from "../providers/mock.provider.js";
+import { imageTextSchema } from "../schemas.js";
+import { checkStructure } from "../checks/structure.js";
 
 const image = { fileName: "spec.png", mimeType: "image/png", base64: "QUJD" };
 
@@ -40,7 +42,7 @@ test("reading an image passes it to the vision provider and returns its text", a
     model: "v",
     async generateJson(request) {
       received = request;
-      return { data: { text: "Users must log in." }, usage: { input: 50, output: 5 } };
+      return { data: { text: "Users must log in.", diagrams: [] }, usage: { input: 50, output: 5 } };
     },
   };
 
@@ -58,7 +60,7 @@ test("an empty transcription fails the format check and is retried", async () =>
     model: "v",
     async generateJson() {
       calls++;
-      return { data: { text: calls === 1 ? "" : "Text" }, usage: {} };
+      return { data: { text: calls === 1 ? "" : "Text", diagrams: [] }, usage: {} };
     },
   };
 
@@ -124,4 +126,68 @@ test("when both providers are busy, the error mentions both; setup errors don't 
     ProviderAuthError
   );
   assert.equal(backup.calls, 0);
+});
+
+// ---- diagrams as Mermaid (D-042) ----
+
+
+const flow = 'flowchart TD\n  A1["Start"] --> A2["End"]';
+
+test("the image prompt asks for diagrams as Mermaid with ASCII ids, quoted exact labels and allowed types", () => {
+  const { system } = readImagePrompt({ fileName: "flow.png" }, []);
+
+  assert.match(system, /"diagrams": \[\{ "title": "\.\.\.", "mermaid": "\.\.\." \}\]/);
+  assert.match(system, /first line is exactly one of: flowchart TD, flowchart LR, stateDiagram-v2, sequenceDiagram, erDiagram, classDiagram/);
+  assert.match(system, /IDs are short ASCII names only/);
+  assert.match(system, /Every label is in double quotes and is the EXACT text shown/);
+  assert.match(system, /one subgraph per lane/);
+  assert.match(system, /Include EVERY box, decision, state and arrow shown, and never add any/);
+  // Diagram labels aren't repeated in the text; UI screens are still described in prose
+  assert.match(system, /Do NOT describe flowcharts, swimlane diagrams, state diagrams/);
+  assert.match(system, /Diagram\/screen:/);
+  assert.match(system, /Markdown table/);
+});
+
+test("the image answer may be only diagrams, but not empty; at most 10 diagrams", () => {
+  assert.equal(imageTextSchema.safeParse({ text: "", diagrams: [{ title: "Flow", mermaid: flow }] }).success, true);
+  assert.equal(imageTextSchema.safeParse({ text: "Text", diagrams: [] }).success, true);
+  assert.equal(imageTextSchema.safeParse({ text: " ", diagrams: [] }).success, false);
+  assert.equal(imageTextSchema.safeParse({ text: "Text", diagrams: [{ title: "Flow", mermaid: "" }] }).success, false);
+
+  const eleven = Array.from({ length: 11 }, (_, index) => ({ title: `D${index}`, mermaid: flow }));
+  assert.equal(imageTextSchema.safeParse({ text: "Text", diagrams: eleven }).success, false);
+});
+
+test("a diagram that isn't Mermaid of an allowed type fails the format check, naming the diagram", () => {
+  const check = (mermaid) =>
+    checkStructure("IMAGE_TEXT", { text: "", diagrams: [{ title: "Login flow", mermaid }] }, {});
+
+  assert.equal(check(flow).status, "pass");
+  assert.equal(check('stateDiagram-v2\n  [*] --> S1').status, "pass");
+  assert.equal(check('\n  flowchart LR\n  A1["x"]').status, "pass");
+
+  const prose = check("The user logs in, then sees the dashboard.");
+  assert.equal(prose.status, "fail");
+  assert.match(prose.issues[0], /Diagram 1 "Login flow" doesn't start with a Mermaid diagram type/);
+
+  assert.equal(check("graph TD\n  A --> B").status, "fail"); // only the listed types
+  assert.match(check("flowchart TD").issues[0], /has no nodes, states or arrows/);
+});
+
+test("a diagram that fails the check is retried with the issue in the prompt", async () => {
+  const prompts = [];
+  const vision = {
+    model: "v",
+    async generateJson({ prompt }) {
+      prompts.push(prompt);
+      const mermaid = prompts.length === 1 ? "A1 --> A2" : flow;
+      return { data: { text: "", diagrams: [{ title: "Flow", mermaid }] }, usage: {} };
+    },
+  };
+
+  const result = await readRequirementImage(image, { vision, validator: createMockProvider({ role: "validator" }) });
+
+  assert.equal(result.status, "PASSED");
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[1], /Diagram 1 "Flow" doesn't start with a Mermaid diagram type/);
 });

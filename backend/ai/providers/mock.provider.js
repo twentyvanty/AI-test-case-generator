@@ -320,7 +320,7 @@ const MALFORMED = {
   TECHNIQUE_SUGGESTION: { suggestions: [] },
   SCENARIOS: { scenarios: [{ title: "Incomplete scenario" }] },
   TEST_CASES: { testCases: [{ title: "Incomplete test case" }] },
-  IMAGE_TEXT: { text: "" },
+  IMAGE_TEXT: { text: "", diagrams: [] },
   TEST_DATA_PLAN: { records: [{ id: "" }] },
 };
 
@@ -330,6 +330,19 @@ function readImage({ fileName, images }) {
 
   return {
     text: `Mock text read from ${fileName} (${kb} KB image).\n- Users must be able to reset their password via an email link.\n- The link expires after 30 minutes.\nDiagram/screen: a "Forgot password" form with an Email field and a Send button.`,
+    // A small diagram, so the page's Mermaid preview can be tried without real AI (D-042)
+    diagrams: [
+      {
+        title: "Password reset flow",
+        mermaid: [
+          "flowchart TD",
+          '  A1["Enter email"] --> A2{"Email registered?"}',
+          '  A2 -- "Yes" --> A3["Send reset link"]',
+          '  A2 -- "No" --> A4["Show the same message"]',
+          '  A3 --> A5["Link expires after 30 minutes"]',
+        ].join("\n"),
+      },
+    ],
   };
 }
 

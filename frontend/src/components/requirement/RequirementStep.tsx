@@ -4,6 +4,7 @@ import type { TechniqueKey, TechniqueSuggestion } from "../../services/requireme
 import Button from "../ui/Button";
 import Card from "../ui/Card";
 import Spinner from "../ui/Spinner";
+import DiagramPreview from "./DiagramPreview";
 import SpecificationFiles, { type Attachment } from "./SpecificationFiles";
 import TechniquePicker from "./TechniquePicker";
 
@@ -137,6 +138,8 @@ function RequirementStep({
         <p className="mt-1 text-right text-xs text-gray-500">
           {t("requirementStep.characters", { count: form.text.trim().length })}
         </p>
+
+        <DiagramPreview text={form.text} />
 
         {textChanged && (
           <p className="mt-2 rounded-xl bg-warning/10 px-3 py-2 text-xs text-gray-700">

@@ -50,7 +50,9 @@ function receiveFiles(req, res, next) {
  *       - **Documents** (PDF, DOCX, Markdown, TXT; up to 20 MB) are read by code
  *         (`readBy: "code"`). A PDF that only contains scanned images returns empty text.
  *       - **Images** (PNG, JPG, WebP; up to 5 MB) are read by a vision AI model
- *         (`readBy: "ai"`): it transcribes the text and describes diagrams or screens.
+ *         (`readBy: "ai"`): it transcribes the text and describes screens. Diagrams
+ *         (flowcharts, swimlanes, state, sequence, ER, class) come back in the text as
+ *         `Diagram: <title>` + a fenced ```mermaid block, which Step 1 draws (D-042).
  *         Each image uses one AI request and can take up to a minute. If the AI is
  *         busy or over its limit, that file comes back with empty `text` and an
  *         `error` message; the other files are still returned.

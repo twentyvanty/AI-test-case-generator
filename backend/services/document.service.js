@@ -135,5 +135,15 @@ export async function readImageText(fileName, buffer, providers) {
     return { text: "", error: result.errorMessage ?? "The AI couldn't read this image.", run };
   }
 
-  return { text: cleanText(result.output.text), error: null, run };
+  return { text: imageTextWithDiagrams(result.output), error: null, run };
+}
+
+// The reader's answer as one editable text: the transcription, then each diagram
+// as a fenced ```mermaid block under "Diagram: <title>", which the page draws (D-042).
+export function imageTextWithDiagrams({ text, diagrams = [] }) {
+  const blocks = diagrams.map(
+    ({ title, mermaid }) => `Diagram: ${title}\n\`\`\`mermaid\n${cleanText(mermaid)}\n\`\`\``
+  );
+
+  return cleanText([text, ...blocks].filter((part) => part.trim() !== "").join("\n\n"));
 }

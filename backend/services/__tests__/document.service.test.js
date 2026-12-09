@@ -7,6 +7,7 @@ import {
   extractDocumentText,
   isImageFile,
   readImageText,
+  imageTextWithDiagrams,
 } from "../document.service.js";
 import { createMockProvider } from "../../ai/providers/mock.provider.js";
 
@@ -118,4 +119,21 @@ test("an AI problem returns an error for that image instead of failing the uploa
 
 test("images aren't read as documents", async () => {
   await assert.rejects(extractDocumentText("a.png", PNG), DocumentError);
+});
+
+test("image diagrams become fenced Mermaid blocks under their title, after the text (D-042)", async () => {
+  assert.equal(
+    imageTextWithDiagrams({
+      text: "Order rules\n- Max 5 items.",
+      diagrams: [{ title: "Order flow", mermaid: 'flowchart TD  \n  A1["Order"] --> A2["Pay"]' }],
+    }),
+    'Order rules\n- Max 5 items.\n\nDiagram: Order flow\n```mermaid\nflowchart TD\n  A1["Order"] --> A2["Pay"]\n```'
+  );
+  // Only a diagram, or only text
+  assert.match(imageTextWithDiagrams({ text: "", diagrams: [{ title: "F", mermaid: "flowchart LR\n  A --> B" }] }), /^Diagram: F\n```mermaid/);
+  assert.equal(imageTextWithDiagrams({ text: "Just text", diagrams: [] }), "Just text");
+
+  // The mock reader returns a diagram, so the page preview can be tried without real AI
+  const result = await readImageText("a.png", PNG, mock());
+  assert.match(result.text, /Diagram: Password reset flow\n```mermaid\nflowchart TD\n/);
 });

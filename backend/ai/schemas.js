@@ -20,10 +20,35 @@ export const techniqueSuggestionSchema = z.object({
     .max(TECHNIQUE_KEYS.length),
 });
 
-// Step 0: text read from a requirement image (screenshot, scan, diagram…)
-export const imageTextSchema = z.object({
-  text: text(20_000),
-});
+// Step 0: text read from a requirement image (screenshot, scan, diagram…).
+// Diagrams come back as Mermaid code the page can draw (D-042); the code check
+// in checks/structure.js makes sure each one starts with an allowed diagram type.
+export const MERMAID_DIAGRAM_TYPES = [
+  "flowchart TD",
+  "flowchart LR",
+  "stateDiagram-v2",
+  "sequenceDiagram",
+  "erDiagram",
+  "classDiagram",
+];
+
+export const imageTextSchema = z
+  .object({
+    // May be empty when the image is only a diagram
+    text: z.string().trim().max(20_000),
+    diagrams: z
+      .array(
+        z.object({
+          title: text(200),
+          mermaid: text(8_000),
+        })
+      )
+      .max(10),
+  })
+  .refine((answer) => answer.text !== "" || answer.diagrams.length > 0, {
+    message: "The answer has no text and no diagrams: transcribe the image's text or diagrams",
+    path: ["text"],
+  });
 
 export const scenarioDraftSchema = z.object({
   scenarios: z

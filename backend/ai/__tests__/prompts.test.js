@@ -133,3 +133,17 @@ test("prompt examples never come from the documents we test with (the models cop
     assert.doesNotMatch(`${system}\n${prompt}`, /school|SCH-|300 Software Testing|updat-|Contd/i);
   }
 });
+
+test("the Mermaid note is added only when the requirement contains a Mermaid diagram (D-042)", () => {
+  const plain = suggestTechniquesPrompt({ requirementText: "Users must log in." }, []).prompt;
+  assert.doesNotMatch(plain, /Mermaid/);
+
+  const withDiagram = "Login\n\nDiagram: Flow\n```mermaid\nflowchart TD\n  A1[\"Login\"] --> A2[\"Home\"]\n```";
+  for (const { prompt } of [
+    suggestTechniquesPrompt({ requirementText: withDiagram }, []),
+    draftScenariosPrompt({ requirementText: withDiagram, techniques: [] }, []),
+    validatePrompt("SCENARIOS", { requirementText: withDiagram, techniques: [] }, { scenarios: [] }),
+  ]) {
+    assert.match(prompt, /contains diagrams as Mermaid code[\s\S]*Treat every node, state, step and labelled arrow[\s\S]*<requirement>/);
+  }
+});

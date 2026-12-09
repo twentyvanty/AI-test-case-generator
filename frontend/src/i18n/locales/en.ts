@@ -348,6 +348,17 @@ const en = {
         "The details changed after the test cases were generated. Existing scenarios and test cases stay as they are; add or generate more scenarios in step 2 for anything new.",
     },
 
+    diagramPreview: {
+      title_one: "Diagram in the details",
+      title_other: "Diagrams in the details ({{count}})",
+      hint: "Drawn from the Mermaid code in the details. Compare each diagram with the original file; to fix one, edit its code above.",
+      untitled: "Diagram {{n}}",
+      loading: "Drawing the diagrams…",
+      drawingLabel: "Diagram: {{title}}",
+      error: "This diagram can't be drawn: {{message}}",
+      errorHint: "Fix its code in the details above. The text is still saved and used as it is.",
+    },
+
     specificationFiles: {
       reading: "Reading {{name}}…",
       readingImage: "Reading {{name}} with AI… this can take up to a minute.",

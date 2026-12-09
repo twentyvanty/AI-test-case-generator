@@ -4,6 +4,32 @@ Newest entries first. Each entry records the goal, what was built, the decisions
 
 ---
 
+## 2026-12-09 — Diagrams in requirement images read as Mermaid (D-042, Part A)
+
+**Goal.** Make diagrams read from images easy to check: instead of a prose description, the reader writes each diagram as Mermaid code, and Step 1 draws it so the tester can compare it with the original. Built on `feature/diagram-reading`; Part B (hybrid PDF reading, D-043) follows.
+
+**What was built**
+- **Reader answer** `{ text, diagrams: [{ title, mermaid }] }` (`ai/schemas.js`; `text` may be empty when the image is only a diagram, but not both). `MERMAID_DIAGRAM_TYPES` lists the allowed first lines.
+- **Prompt** (`ai/prompts/readImage.js`): tables as Markdown tables; flowcharts, swimlanes (subgraph per lane), state, sequence, ER and class diagrams as Mermaid with ASCII IDs, quoted exact labels, arrow labels kept, nothing added; diagram labels not repeated in `text`; UI screens still in prose. Two generic examples (not from the test images).
+- **Code check** (`checks/structure.js`, `IMAGE_TEXT`): each diagram must start with an allowed type and have content; a failure is retried with the named issue.
+- **Into the details** (`services/document.service.js → imageTextWithDiagrams`): the text, then `Diagram: <title>` + a fenced `mermaid` block per diagram. Same text in the `ImageRead` log; no DB or API change.
+- **AI steps** (`prompts/shared.js → requirementBlock`): one sentence about Mermaid blocks, only when the requirement contains one.
+- **Mock reader** returns a small flowchart, so the preview can be tried without real AI.
+- **Frontend:** `DiagramPreview` under the details draws every `mermaid` block (Mermaid 11.17.2 pinned, loaded with a dynamic import, `securityLevel: "strict"`, app font and colours), redraws 0.5 s after typing stops, shows Mermaid's error for broken code; `utils/mermaidBlocks.ts` finds the blocks and their `Diagram:` titles. EN + TH texts.
+
+**How it was checked**
+- `npm test`: 173 pass (new: prompt rules, schema with diagrams / limits, the Mermaid first-line check and its retry, the text + fenced block format, the Mermaid note only when a block is present).
+- Frontend `lint`, `tsc` and `build` pass; Mermaid is in its own lazily loaded chunks (the main bundle only has the dynamic import).
+- First paid read (ATM statechart, Gemini 4 Carbon): all 14 transitions and 13 states correct, the book text transcribed without obeying its "Draw a Statechart…" line. Drawing it showed a bug: Mermaid's HTML sanitiser dropped `<amount]` from the guard `[balance<amount]`. Fixed for drawing only (`utils/mermaidBlocks.ts → toDrawableMermaid`): `<` and `>` inside labels (quoted text, and the text after `:` in transitions and messages) become `#lt;` / `#gt;`; arrows and the details text are untouched.
+- Second paid read (Thai budget swimlane): all 6 boxes, the unlabelled end circle and 6 arrows correct (the dashed one as `-.->`, the two identical labels as separate nodes), lanes and phase columns as nested subgraphs, exact Thai. It couldn't be drawn: Mermaid rejects the empty label `A7((""))`. Fixed for drawing only: an empty shape label is drawn as `" "`.
+- The preview in a stand-alone page (outside the repo) with the real component, styles and texts: an English flowchart, a Thai state diagram, a Thai swimlane, a sequence diagram and a broken diagram, in EN and TH. Editing a label redraws it; fixing the broken code draws it. The full upload flow wasn't clicked through because the local MySQL wasn't running; it's covered by the backend tests with the mock reader.
+
+**Left**
+- Paid check by the team: a Thai swimlane image, a state-diagram image, a UI screenshot.
+- Part B: hybrid PDF reading (D-043).
+
+---
+
 ## 2026-11-16 — Test-case batches of 12 (D-041)
 
 **Goal.** Fewer batches on the paid models, so the shared context (requirement, plan, rules) is resent less often.

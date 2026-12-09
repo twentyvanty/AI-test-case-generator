@@ -13,6 +13,7 @@
     "@tailwindcss/vite": "^4.3.3",
     "i18next": "^26.4.2",
     "keycloak-js": "^26.2.4",
+    "mermaid": "11.17.2",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-i18next": "^17.0.14",

@@ -24,8 +24,16 @@ export function languageBlock(requirementText) {
     : "OUTPUT LANGUAGE: English. Write every title, description, reason, precondition, step, expected result and issue in English, even if parts of the requirement are in another language.";
 }
 
+// Diagrams read from images are kept in the requirement as Mermaid code (D-042).
+// The note is added only when there is one, so other prompts stay exactly as before.
+export const MERMAID_NOTE =
+  "The requirement contains diagrams as Mermaid code (```mermaid blocks). Treat every node, state, step and labelled arrow in them as part of the requirement.";
+
 export function requirementBlock(requirementText) {
-  return `<requirement>\n${requirementText.trim()}\n</requirement>`;
+  const text = requirementText.trim();
+  const note = /```mermaid\b/i.test(text) ? `${MERMAID_NOTE}\n` : "";
+
+  return `${note}<requirement>\n${text}\n</requirement>`;
 }
 
 export function techniquesBlock(techniqueKeys) {
