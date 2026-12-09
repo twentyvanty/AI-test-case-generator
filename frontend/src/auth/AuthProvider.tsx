@@ -7,7 +7,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isAuthenticated = keycloak.authenticated ?? false;
 
   const login = () => {
-    keycloak.login();
+    // After login, land on the Workspace. A deeper link (e.g. a shared
+    // requirement URL) is kept, so the user comes back to that page.
+    const landsOnHome = window.location.pathname === "/";
+    keycloak.login(
+      landsOnHome
+        ? { redirectUri: `${window.location.origin}/workspace` }
+        : undefined
+    );
   };
 
   const logout = () => {

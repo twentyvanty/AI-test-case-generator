@@ -292,7 +292,7 @@ flowchart LR
 
 Status: Steps 1–3 and 5 are built (Slices 3–5). The defect report (under Step 3, and in the report) comes in Slice 6, and test scripts in Slice 7.
 
-Each AI step goes through the same pipeline: **generate → format check → rule checks → AI validation (a different model) → retry up to 3 times**. If it still fails, the result is marked *needs review* for the tester to fix by hand. Every generation is stored as a `GenerationRun`: scenario drafts can be restored (any of the last 10, until test cases exist), and every finished generation is listed in History → Generated. Test cases are generated in batches of at most 8 estimated cases, two at a time, one run per batch (D-030). Before the batches, one short call writes the test-data plan they all share (D-035).
+Each AI step goes through the same pipeline: **generate → format check → rule checks → AI validation (a different model) → retry up to 3 times**. If it still fails, the result is marked *needs review* for the tester to fix by hand. Every generation is stored as a `GenerationRun`: scenario drafts can be restored (any of the last 10, until test cases exist), and every finished generation is listed in History → Generated. Test cases are generated in batches of at most 12 estimated cases, two at a time, one run per batch (D-030, D-041). Before the batches, one short call writes the test-data plan they all share (D-035).
 
 ## AI module (`backend/ai/`)
 

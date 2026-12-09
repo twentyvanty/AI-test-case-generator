@@ -37,8 +37,8 @@ const router = express.Router({ mergeParams: true });
  *       run of kind TEST_DATA_PLAN, stored as the requirement's testDataPlan; it only
  *       grows on later calls; D-035). If it fails, the batches run without a plan.
  *       Sends only the scenarios without test cases to the AI (generator + validator,
- *       up to 3 attempts), in small batches (at most 8 estimated test cases, usually
- *       2–3 scenarios), two batches at a time: one saved run per batch. Results are
+ *       up to 3 attempts), in small batches (at most 12 estimated test cases, usually
+ *       3–4 scenarios), two batches at a time: one saved run per batch. Results are
  *       saved in scenario order, so TC numbers follow the scenarios.
  *       Existing test cases are never replaced: the new ones are added after them
  *       (TC-0013…) with status OPEN, and their scenarios become locked (D-029).

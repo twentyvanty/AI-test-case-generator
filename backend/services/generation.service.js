@@ -142,9 +142,8 @@ async function draft(requirement, mode) {
 // scenarios with test cases are locked, so their cases are never replaced).
 //
 // The scenarios go to the AI in small batches (at most MAX_CASES_PER_BATCH
-// estimated cases, usually 2–3 scenarios), one run each: on free models a long
-// answer runs past the 120 s limit, Thai sooner than English (AI Test Log,
-// Test 4). PARALLEL_BATCHES batches are asked at the same time to halve the wait;
+// estimated cases, usually 3–4 scenarios), one run each: a long answer can run
+// past the 120 s limit, Thai sooner than English (AI Test Log, Test 4; D-041). PARALLEL_BATCHES batches are asked at the same time to halve the wait;
 // their results are then saved one by one in scenario order, so TC numbers follow
 // the scenarios whichever answer came back first.
 //

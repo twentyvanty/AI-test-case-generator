@@ -17,6 +17,8 @@ services:
     # --import-realm creates the app's realm (client, Google login, theme…) from
     # keycloak/realm/ on the first start; an existing realm is left as it is
     command: start-dev --import-realm
+    # Starts again with Docker (e.g. after the Mac restarts), unless stopped by hand
+    restart: unless-stopped
     ports:
       - 8080:8080
     volumes:

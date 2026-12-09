@@ -91,19 +91,19 @@
 <text x="150" y="398" font-size="15" font-weight="bold" fill="#1f232b" text-anchor="middle" font-style="normal">Step 0: Read the inputs</text>
 <text x="150" y="425" font-size="13.5" font-weight="normal" fill="#1f232b" text-anchor="middle" font-style="normal">Documents: text read by code</text>
 <text x="150" y="447" font-size="13.5" font-weight="normal" fill="#3f8f80" text-anchor="middle" font-style="italic">Images: read by a vision LLM</text>
-<rect x="319.0" y="368" width="258" height="118" rx="10" fill="white" stroke="#3f8f80" stroke-width="2"/>
+<rect x="319.0" y="368" width="258" height="118" rx="10" fill="#dcefe9" stroke="#3f8f80" stroke-width="2"/>
 <text x="448" y="398" font-size="15" font-weight="bold" fill="#1f232b" text-anchor="middle" font-style="normal">Step 1: Recommend</text>
 <text x="448" y="425" font-size="13.5" font-weight="normal" fill="#1f232b" text-anchor="middle" font-style="normal">test design techniques</text>
 <text x="448" y="447" font-size="13.5" font-weight="normal" fill="#3f8f80" text-anchor="middle" font-style="italic">Prompt: requirement + technique list</text>
-<rect x="617.0" y="368" width="258" height="118" rx="10" fill="white" stroke="#3f8f80" stroke-width="2"/>
+<rect x="617.0" y="368" width="258" height="118" rx="10" fill="#dcefe9" stroke="#3f8f80" stroke-width="2"/>
 <text x="746" y="398" font-size="15" font-weight="bold" fill="#1f232b" text-anchor="middle" font-style="normal">Step 2: Draft scenarios</text>
 <text x="746" y="425" font-size="13.5" font-weight="normal" fill="#6b7280" text-anchor="middle" font-style="italic">(+ Generate more)</text>
 <text x="746" y="447" font-size="13.5" font-weight="normal" fill="#3f8f80" text-anchor="middle" font-style="italic">Prompt: requirement + techniques</text>
-<rect x="915.0" y="368" width="258" height="118" rx="10" fill="white" stroke="#3f8f80" stroke-width="2"/>
+<rect x="915.0" y="368" width="258" height="118" rx="10" fill="#dcefe9" stroke="#3f8f80" stroke-width="2"/>
 <text x="1044" y="398" font-size="15" font-weight="bold" fill="#1f232b" text-anchor="middle" font-style="normal">Step 3: Generate test cases</text>
 <text x="1044" y="425" font-size="13.5" font-weight="normal" fill="#1f232b" text-anchor="middle" font-style="normal">then tester runs them (Pass / Fail)</text>
 <text x="1044" y="447" font-size="13.5" font-weight="normal" fill="#3f8f80" text-anchor="middle" font-style="italic">Prompt: requirement + scenarios</text>
-<rect x="1213.0" y="368" width="258" height="118" rx="10" fill="white" stroke="#3f8f80" stroke-width="2" stroke-dasharray="7 5"/>
+<rect x="1213.0" y="368" width="258" height="118" rx="10" fill="#dcefe9" stroke="#3f8f80" stroke-width="2" stroke-dasharray="7 5"/>
 <text x="1342" y="398" font-size="15" font-weight="bold" fill="#1f232b" text-anchor="middle" font-style="normal">Step 4: Test scripts  (optional)</text>
 <text x="1342" y="425" font-size="13.5" font-weight="normal" fill="#3f8f80" text-anchor="middle" font-style="italic">Prompt: test cases + language</text>
 <text x="1342" y="447" font-size="13.5" font-weight="normal" fill="#3f8f80" text-anchor="middle" font-style="italic">+ framework + tester's notes</text>
@@ -233,9 +233,9 @@
 <text x="298" y="944" font-size="12.5" font-weight="normal" fill="#6b7280" text-anchor="start" font-style="normal">Every run is saved with its token usage (draft history / restore, and the basis for monthly usage &amp; plans). Deleted items stay in Recently deleted for 7 days.</text>
 <rect x="1526" y="592" width="262" height="178" rx="10" fill="white" stroke="#d6d9de"/>
 <text x="1540" y="614" font-size="14" font-weight="bold" fill="#1f232b" text-anchor="start" font-style="normal">Legend</text>
-<rect x="1540" y="628" width="28" height="18" rx="4" fill="white" stroke="#3f8f80" stroke-width="2"/>
+<rect x="1540" y="628" width="28" height="18" rx="4" fill="#dcefe9" stroke="#3f8f80" stroke-width="2"/>
 <text x="1578" y="642" font-size="13" font-weight="normal" fill="#1f232b" text-anchor="start" font-style="normal">step that prompts the LLM</text>
-<rect x="1540" y="658" width="28" height="18" rx="4" fill="white" stroke="#3f8f80" stroke-width="2" stroke-dasharray="5 4"/>
+<rect x="1540" y="658" width="28" height="18" rx="4" fill="#dcefe9" stroke="#3f8f80" stroke-width="2" stroke-dasharray="5 4"/>
 <text x="1578" y="672" font-size="13" font-weight="normal" fill="#1f232b" text-anchor="start" font-style="normal">optional step</text>
 <rect x="1540" y="688" width="28" height="18" rx="4" fill="#f3f4f6" stroke="#6b7280" stroke-width="2"/>
 <text x="1578" y="702" font-size="13" font-weight="normal" fill="#1f232b" text-anchor="start" font-style="normal">system only (no LLM)</text>
