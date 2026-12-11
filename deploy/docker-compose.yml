@@ -1,0 +1,94 @@
+# Production server: MySQL + Keycloak + backend, behind Caddy (automatic HTTPS).
+# The frontend is on Vercel. Everything here is served from one address:
+#   https://SERVER_HOST/api/...   → backend
+#   https://SERVER_HOST/auth/...  → Keycloak
+# Settings come from deploy/.env (copy .env.example). See deploy/README.md.
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set in deploy/.env}
+      MYSQL_DATABASE: ai_test_case_generator
+      MYSQL_USER: app
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set in deploy/.env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Creates the second database, for Keycloak, on the first start
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP on purpose: it only succeeds once the real server (not the
+      # first-start setup server) is accepting connections
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.3
+    restart: unless-stopped
+    command: start --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?set in deploy/.env}
+      KC_DB: mysql
+      KC_DB_URL: jdbc:mysql://mysql:3306/keycloak
+      KC_DB_USERNAME: app
+      KC_DB_PASSWORD: ${MYSQL_PASSWORD}
+      KC_HOSTNAME: https://${SERVER_HOST:?set in deploy/.env}/auth
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      # Keep Keycloak's memory in check on a small server
+      JAVA_OPTS_KC_HEAP: -Xms256m -Xmx512m
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - ../keycloak/themes:/opt/keycloak/themes:ro
+      - ../keycloak/realm:/opt/keycloak/data/import:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 5001
+      DATABASE_URL: mysql://app:${MYSQL_PASSWORD}@mysql:3306/ai_test_case_generator
+      KEYCLOAK_URL: https://${SERVER_HOST}/auth
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth
+      KEYCLOAK_REALM: ai-test-case-generator
+      KEYCLOAK_CLIENT_ID: ai-test-case-frontend
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_APP_URL: ${FRONTEND_URL:-}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SERVER_HOST: ${SERVER_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - keycloak
+
+volumes:
+  mysql_data:
+  uploads:
+  caddy_data:
+  caddy_config:
