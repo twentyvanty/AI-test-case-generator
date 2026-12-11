@@ -1,9 +1,7 @@
 import { jwtVerify, createRemoteJWKSet } from "jose";
-import { keycloakIssuer as issuer } from "../config/keycloak.js";
+import { keycloakIssuer as issuer, keycloakJwksUrl } from "../config/keycloak.js";
 
-const JWKS = createRemoteJWKSet(
-  new URL(`${issuer}/protocol/openid-connect/certs`)
-);
+const JWKS = createRemoteJWKSet(new URL(keycloakJwksUrl));
 
 export async function authenticateToken(req, res, next) {
   try {
