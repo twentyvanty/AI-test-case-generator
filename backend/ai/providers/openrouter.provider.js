@@ -39,20 +39,32 @@ function asBusyIfUpstream(error) {
 
 const CANT_READ_IMAGES = /image input|support image|image_url|images? (?:is|are) not supported/i;
 
-// The user message: plain text, or text + images (data URLs) for the vision role
+const PDF = "application/pdf";
+const hasPdf = (images) => images?.some((image) => image.mimeType === PDF) ?? false;
+
+// One attachment as a message part: an image, or a PDF page (D-043) as a file
+function attachmentPart(image) {
+  const url = `data:${image.mimeType};base64,${image.base64}`;
+
+  return image.mimeType === PDF
+    ? { type: "file", file: { filename: image.fileName ?? "page.pdf", file_data: url } }
+    : { type: "image_url", image_url: { url } };
+}
+
+// The user message: plain text, or text + images / PDF pages for the vision role
 function userContent(prompt, images) {
   if (!images?.length) {
     return prompt;
   }
 
-  return [
-    { type: "text", text: prompt },
-    ...images.map((image) => ({
-      type: "image_url",
-      image_url: { url: `data:${image.mimeType};base64,${image.base64}` },
-    })),
-  ];
+  return [{ type: "text", text: prompt }, ...images.map(attachmentPart)];
 }
+
+// A PDF goes to the model as it is ("native"), so the model sees the page and its
+// text layer; without this OpenRouter may turn it into plain text first. Only added
+// when a PDF is attached, so every other request stays exactly the same.
+const pdfPlugin = (images) =>
+  hasPdf(images) ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {};
 
 // Turn an API error into one of our error types (see ../errors.js)
 function toProviderError(error, model) {
@@ -191,6 +203,7 @@ export function createOpenRouterProvider({
         },
         // Only route to hosts of this model that really support structured output
         provider: { require_parameters: true },
+        ...pdfPlugin(images),
       };
     }
 
@@ -204,6 +217,7 @@ export function createOpenRouterProvider({
         { role: "user", content: userContent(prompt, images) },
       ],
       ...(mode === "json" && { response_format: { type: "json_object" } }),
+      ...pdfPlugin(images),
     };
   }
 

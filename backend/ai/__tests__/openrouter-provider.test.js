@@ -115,6 +115,27 @@ test("images are sent as data URLs next to the text", async () => {
   assert.deepEqual(content[1], { type: "image_url", image_url: { url: "data:image/png;base64,QUJD" } });
 });
 
+test("a PDF page is sent as a file part, read natively; images and text get no plugin (D-043)", async () => {
+  const client = fakeClient({ main: { text: "read" } });
+  const provider = make(client);
+
+  await provider.generateJson({
+    ...request,
+    images: [{ mimeType: "application/pdf", base64: "JVBERi0=", fileName: "spec.pdf (page 2)" }],
+  });
+  await provider.generateJson({ ...request, images: [{ mimeType: "image/png", base64: "QUJD" }] });
+  await provider.generateJson(request);
+
+  const [pdf, image, text] = client.calls;
+  assert.deepEqual(pdf.messages[1].content[1], {
+    type: "file",
+    file: { filename: "spec.pdf (page 2)", file_data: "data:application/pdf;base64,JVBERi0=" },
+  });
+  assert.deepEqual(pdf.plugins, [{ id: "file-parser", pdf: { engine: "native" } }]);
+  assert.equal("plugins" in image, false);
+  assert.equal("plugins" in text, false);
+});
+
 test("a model that can't read images gives a clear message instead of trying other JSON modes", async () => {
   const client = fakeClient({ main: apiError(404, "No endpoints found that support image input") });
 

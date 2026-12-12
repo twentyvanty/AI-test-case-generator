@@ -63,9 +63,53 @@ function drawableLine(line: string): string {
 // the Thai swimlane; a single space draws the same empty shape.
 const emptyLabels = (line: string) => line.replace(/(?<=[[({>])""(?=[\])}])/g, '" "');
 
+// Mermaid doesn't allow a line break inside a quoted label, but a reader may copy
+// one from the picture: A1 -- "Getting⏎information" --> A2, or write it as
+// "บันทึกข้อมูลคำขอ<br/>งบประมาณ" (both seen with gemini-3.5-flash). Both are
+// joined like wrapped lines: without a space between Thai letters, with one
+// otherwise. A line with an unclosed quote is joined to the next, up to 3 times;
+// otherwise the lines stay as they are. The backend does the same when it saves
+// a read (joinQuotedLines in backend/services/document.service.js).
+const MAX_JOINED_LINES = 3;
+const THAI = /[\u0E00-\u0E7F]/;
+const BREAK_TAG = /[ \t]*<br\s*\/?>[ \t]*/gi;
+const hasOpenQuote = (line: string) => (line.match(/"/g) ?? []).length % 2 === 1;
+const bothThai = (before: string, after: string) => THAI.test(before) && THAI.test(after);
+
+const joinWrapped = (before: string, after: string) =>
+  bothThai(before.slice(-1), after.charAt(0)) ? before + after : `${before} ${after}`;
+
+const joinBreakTags = (line: string) =>
+  line.replace(BREAK_TAG, (tag: string, offset: number, whole: string) =>
+    bothThai(whole.charAt(offset - 1), whole.charAt(offset + tag.length)) ? "" : " "
+  );
+
+export function joinQuotedLines(lines: string[]): string[] {
+  const result: string[] = [];
+  const tidied = lines.map(joinBreakTags);
+
+  for (let index = 0; index < tidied.length; index++) {
+    let line = tidied[index];
+    let joined = 0;
+
+    while (hasOpenQuote(line) && joined < MAX_JOINED_LINES && index + joined + 1 < tidied.length) {
+      joined++;
+      line = joinWrapped(line.trimEnd(), tidied[index + joined].trimStart());
+    }
+
+    if (hasOpenQuote(line)) {
+      result.push(tidied[index]);
+    } else {
+      result.push(line);
+      index += joined;
+    }
+  }
+
+  return result;
+}
+
 export function toDrawableMermaid(code: string): string {
-  return code
-    .split("\n")
+  return joinQuotedLines(code.split("\n"))
     .map((line) => drawableLine(emptyLabels(line)))
     .join("\n");
 }

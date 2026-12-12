@@ -8,6 +8,7 @@ import {
   extractText,
   formatRequirementCode,
   getRequirement,
+  readPdfPages,
   suggestTechniques,
   TECHNIQUE_KEYS,
   updateRequirement,
@@ -24,7 +25,7 @@ import ScenariosStep from "../components/requirement/ScenariosStep";
 import ReportStep from "../components/requirement/ReportStep";
 import StepPlaceholder from "../components/requirement/StepPlaceholder";
 import TestCasesStep from "../components/requirement/TestCasesStep";
-import type { Attachment } from "../components/requirement/SpecificationFiles";
+import type { Attachment, ReadingPages } from "../components/requirement/SpecificationFiles";
 import StepTabs from "../components/requirement/StepTabs";
 import { isStepUnlocked, STEPS, type Step } from "../components/requirement/steps";
 import BackLink from "../components/ui/BackLink";
@@ -35,6 +36,7 @@ import PageHeader from "../components/ui/PageHeader";
 import Spinner from "../components/ui/Spinner";
 import { ApiError } from "../services/http";
 import { isImageFileName } from "../utils/files";
+import { aiPagesBlock, pdfBlock, withAiPages, type PdfPage } from "../utils/pdfPages";
 
 const EMPTY_FORM: RequirementForm = { title: "", text: "", techniques: [] };
 
@@ -56,7 +58,7 @@ const splitFileNames = (sourceFileName: string | null): Attachment[] =>
   (sourceFileName ?? "")
     .split(", ")
     .filter(Boolean)
-    .map((fileName) => ({ fileName, size: null, block: null, readByAi: isImageFileName(fileName) }));
+    .map((fileName) => ({ fileName, size: null, blocks: [], readByAi: isImageFileName(fileName) }));
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -74,6 +76,7 @@ function RequirementPage() {
   const [form, setForm] = useState<RequirementForm>(EMPTY_FORM);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [readingFiles, setReadingFiles] = useState<string[]>([]);
+  const [readingPages, setReadingPages] = useState<ReadingPages | null>(null);
   const [fileProblems, setFileProblems] = useState<string[]>([]);
   const [suggestions, setSuggestions] = useState<TechniqueSuggestion[]>([]);
   const [busy, setBusy] = useState<Busy>(null);
@@ -316,6 +319,10 @@ function RequirementPage() {
 
       for (const document of documents) {
         const readByAi = document.readBy === "ai";
+        const file = newFiles.find((item) => item.name === document.fileName);
+
+        // PDF pages the AI couldn't read (D-043); the rest of the PDF still counts
+        problems.push(...pageProblems(document.fileName, document.pages ?? []));
 
         if (document.error) {
           problems.push(
@@ -325,28 +332,45 @@ function RequirementPage() {
         }
 
         if (!document.text) {
-          problems.push(
-            t(readByAi ? "specificationFiles.noTextImage" : "specificationFiles.noText", {
-              name: document.fileName,
-            })
-          );
+          const noTextKey = readByAi
+            ? "specificationFiles.noTextImage"
+            : document.pages
+              ? "pdfPages.noText"
+              : "specificationFiles.noText";
+          problems.push(t(noTextKey, { name: document.fileName }));
+
+          // A PDF without text stays attached, so its pages can be read with AI
+          if (document.pages && file) {
+            added.push({
+              fileName: document.fileName,
+              size: document.size,
+              blocks: [],
+              file,
+              pages: document.pages,
+            });
+          }
+
           continue;
         }
 
-        // AI-read text is marked in the details too, so it's still visible after saving
+        // AI-read text is marked in the details too, so it's still visible after
+        // saving. A PDF's header names the pages the AI read (D-043).
         const header = readByAi
           ? `--- from ${document.fileName} (read by AI, please check) ---`
           : `--- from ${document.fileName} ---`;
-        const block = `${header}\n${document.text}`;
-        const file = newFiles.find((item) => item.name === document.fileName);
+        const block = document.pages
+          ? pdfBlock(document.fileName, document.pages)
+          : `${header}\n${document.text}`;
 
         text = text ? `${text}\n\n${block}` : block;
         added.push({
           fileName: document.fileName,
           size: document.size,
-          block,
+          blocks: [block],
           readByAi,
           previewUrl: readByAi && file ? URL.createObjectURL(file) : null,
+          // Kept so pages can be read with AI later in this visit
+          ...(document.pages && { file, pages: document.pages }),
         });
       }
 
@@ -365,6 +389,67 @@ function RequirementPage() {
     }
   };
 
+  const pageProblems = (fileName: string, pages: { number: number; error: string | null }[]) =>
+    pages
+      .filter((page) => page.error)
+      .map((page) =>
+        t("pdfPages.pageFailed", { name: fileName, number: page.number, message: page.error })
+      );
+
+  // Read chosen PDF pages with the AI (D-043). Each page's text takes the place of
+  // what code read, if the PDF's block is unedited; otherwise it's added below.
+  const handleReadPages = async (fileName: string, numbers: number[]) => {
+    const attachment = attachments.find((item) => item.fileName === fileName);
+
+    if (!attachment?.file || !attachment.pages) {
+      return;
+    }
+
+    setReadingPages({ fileName, count: numbers.length });
+    setFileProblems([]);
+
+    try {
+      const { pages: read } = await readPdfPages(attachment.file, numbers);
+      const problems = pageProblems(fileName, read);
+      const pages: PdfPage[] = withAiPages(attachment.pages, read);
+      const [block, ...extra] = attachment.blocks;
+      let blocks = attachment.blocks;
+      let text = form.text;
+
+      if (read.some((page) => page.text)) {
+        if (block === undefined || text.includes(block)) {
+          // Unedited (or not added yet): rebuild the PDF's block with the new pages
+          const rebuilt = pdfBlock(fileName, pages);
+          text =
+            block === undefined
+              ? [text.trim(), rebuilt].filter(Boolean).join("\n\n")
+              : text.replace(block, rebuilt);
+          blocks = [rebuilt, ...extra];
+        } else {
+          // Edited: keep the tester's text and add the AI pages as a block of their own
+          const added = aiPagesBlock(fileName, read);
+          text = `${text.trim()}\n\n${added}`;
+          blocks = [...attachment.blocks, added];
+          problems.push(t("pdfPages.addedBelow", { name: fileName }));
+        }
+      }
+
+      setFileProblems(problems);
+      setAttachments((current) =>
+        current.map((item) => (item.fileName === fileName ? { ...item, pages, blocks } : item))
+      );
+
+      if (text !== form.text) {
+        changeForm({ text, title: form.title || fileName.replace(/\.[^.]+$/, "") });
+      }
+    } catch (error) {
+      console.error("Failed to read PDF pages:", error);
+      setFileProblems([errorText(error)]);
+    } finally {
+      setReadingPages(null);
+    }
+  };
+
   // Remove a file, and its text too if the tester hasn't edited that part
   const handleRemoveFile = (fileName: string) => {
     const attachment = attachments.find((item) => item.fileName === fileName);
@@ -373,10 +458,14 @@ function RequirementPage() {
       URL.revokeObjectURL(attachment.previewUrl);
     }
 
-    if (attachment?.block && form.text.includes(attachment.block)) {
-      changeForm({
-        text: form.text.replace(attachment.block, "").replace(/\n{3,}/g, "\n\n").trim(),
-      });
+    // Each block the tester hasn't edited
+    const text = (attachment?.blocks ?? []).reduce(
+      (current, block) => (current.includes(block) ? current.replace(block, "") : current),
+      form.text
+    );
+
+    if (text !== form.text) {
+      changeForm({ text: text.replace(/\n{3,}/g, "\n\n").trim() });
     }
 
     setAttachments((current) => current.filter((item) => item.fileName !== fileName));
@@ -390,7 +479,7 @@ function RequirementPage() {
     ) : null;
 
   const complete = form.title.trim() !== "" && form.text.trim() !== "";
-  const locked = busy !== null || readingFiles.length > 0;
+  const locked = busy !== null || readingFiles.length > 0 || readingPages !== null;
 
   return (
     <main className="space-y-5">
@@ -455,12 +544,14 @@ function RequirementPage() {
               onChange={changeForm}
               attachments={attachments}
               readingFiles={readingFiles}
+              readingPages={readingPages}
               fileProblems={fileProblems}
               onFiles={handleFiles}
               onRemoveFile={handleRemoveFile}
+              onReadPages={handleReadPages}
               suggestions={suggestions}
               onSuggest={handleSuggest}
-              busy={busy ?? (readingFiles.length > 0 ? "reading" : null)}
+              busy={busy ?? (readingFiles.length > 0 || readingPages ? "reading" : null)}
               error={error}
               isSaved={detail !== null}
               isDirty={isDirty}

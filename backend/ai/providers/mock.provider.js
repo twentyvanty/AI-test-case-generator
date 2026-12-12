@@ -327,9 +327,11 @@ const MALFORMED = {
 // Image reading: the mock can't see the image, so it returns clearly fake text
 function readImage({ fileName, images }) {
   const kb = Math.round(((images?.[0]?.base64.length ?? 0) * 3) / 4 / 1024);
+  // A PDF page (D-043) or an image
+  const source = images?.[0]?.mimeType === "application/pdf" ? "PDF page" : "image";
 
   return {
-    text: `Mock text read from ${fileName} (${kb} KB image).\n- Users must be able to reset their password via an email link.\n- The link expires after 30 minutes.\nDiagram/screen: a "Forgot password" form with an Email field and a Send button.`,
+    text: `Mock text read from ${fileName} (${kb} KB ${source}).\n- Users must be able to reset their password via an email link.\n- The link expires after 30 minutes.\nDiagram/screen: a "Forgot password" form with an Email field and a Send button.`,
     // A small diagram, so the page's Mermaid preview can be tried without real AI (D-042)
     diagrams: [
       {

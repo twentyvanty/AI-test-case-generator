@@ -18,7 +18,11 @@ export { mergeTestDataPlans, nextTestDataPlan } from "./test-data-plan.js";
 export function readRequirementImage({ fileName, mimeType, base64 }, providers = getProviders()) {
   return runPipeline({
     kind: "IMAGE_TEXT",
-    input: { fileName, images: [{ mimeType, base64 }] },
+    input: {
+      fileName,
+      // A PDF page (D-043) also needs a file name for the provider's file part
+      images: [{ mimeType, base64, ...(mimeType === "application/pdf" && { fileName }) }],
+    },
     generator: providers.vision,
     validator: providers.validator,
   });

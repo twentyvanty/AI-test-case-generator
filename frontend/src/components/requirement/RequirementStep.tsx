@@ -5,7 +5,7 @@ import Button from "../ui/Button";
 import Card from "../ui/Card";
 import Spinner from "../ui/Spinner";
 import DiagramPreview from "./DiagramPreview";
-import SpecificationFiles, { type Attachment } from "./SpecificationFiles";
+import SpecificationFiles, { type Attachment, type ReadingPages } from "./SpecificationFiles";
 import TechniquePicker from "./TechniquePicker";
 
 // What the page is waiting for (null = nothing)
@@ -56,9 +56,11 @@ type RequirementStepProps = {
 
   attachments: Attachment[];
   readingFiles: string[];
+  readingPages: ReadingPages | null;
   fileProblems: string[];
   onFiles: (files: File[]) => void;
   onRemoveFile: (fileName: string) => void;
+  onReadPages: (fileName: string, pages: number[]) => void;
 
   suggestions: TechniqueSuggestion[];
   onSuggest: () => void;
@@ -86,9 +88,11 @@ function RequirementStep({
   onChange,
   attachments,
   readingFiles,
+  readingPages,
   fileProblems,
   onFiles,
   onRemoveFile,
+  onReadPages,
   suggestions,
   onSuggest,
   busy,
@@ -156,9 +160,11 @@ function RequirementStep({
         <SpecificationFiles
           attachments={attachments}
           reading={readingFiles}
+          readingPages={readingPages}
           problems={fileProblems}
           onFiles={onFiles}
           onRemove={onRemoveFile}
+          onReadPages={onReadPages}
           disabled={locked}
         />
       </Section>

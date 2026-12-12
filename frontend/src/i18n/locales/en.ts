@@ -359,6 +359,46 @@ const en = {
       errorHint: "Fix its code in the details above. The text is still saved and used as it is.",
     },
 
+    pdfPages: {
+      readingPdf: "Reading {{name}}… scanned pages are read with AI, which can take a minute or two.",
+      readingPages_one: "Reading {{count}} page of {{name}} with AI… this can take up to a minute.",
+      readingPages_other: "Reading {{count}} pages of {{name}} with AI… this can take a minute or two.",
+      noText:
+        "No text found in {{name}}. Use “Read pages with AI” to read its pages, or type the requirement instead.",
+      pageFailed: "Couldn't read page {{number}} of {{name}}: {{message}}",
+      addedBelow:
+        "You had edited the text of {{name}}, so the pages read by AI were added at the end of the details. The code-read text of those pages is still above — remove it if it's wrong.",
+      aiBadge: "AI: p. {{pages}}",
+      open: "Read pages with AI",
+      suggestedHint_one: "{{count}} page may need it (no text, a picture or a drawing)",
+      suggestedHint_other: "{{count}} pages may need it (no text, pictures or drawings)",
+      noneSuggested: "Every page has text; use this for a page with a diagram or screenshot",
+      allSuggestedRead: "Already read by AI: p. {{pages}}. Use this only for another page with a diagram or screenshot",
+      attachAgain: "To read pages of this PDF with AI, remove it and attach it again.",
+      chooserTitle: "Read pages of {{name}} with AI",
+      chooserHint:
+        "Choose pages code couldn't read well, such as scans, diagrams or screenshots. Each page is a separate AI request of about 30–40 seconds (up to {{max}} pages at a time). Its text replaces what code read, marked “read by AI”.",
+      selectSuggested_one: "Select the suggested page",
+      selectSuggested_other: "Select the {{count}} suggested pages",
+      page: "Page {{number}}",
+      noPreview: "(no text)",
+      readByAi: "Read by AI",
+      tag: {
+        empty: "No text",
+        picture: "Picture",
+        drawing: "Drawing",
+      },
+      limit: "That's the most for one read ({{max}} pages). Read these first, then choose more.",
+      readAgain_one:
+        "Page {{pages}} was already read by AI. Reading it again is a new paid AI request and replaces its text in the details.",
+      readAgain_other:
+        "Pages {{pages}} were already read by AI. Reading them again is a new paid AI request for each page and replaces their text in the details.",
+      cancel: "Cancel",
+      readNone: "Read pages",
+      read_one: "Read {{count}} page",
+      read_other: "Read {{count}} pages",
+    },
+
     specificationFiles: {
       reading: "Reading {{name}}…",
       readingImage: "Reading {{name}} with AI… this can take up to a minute.",

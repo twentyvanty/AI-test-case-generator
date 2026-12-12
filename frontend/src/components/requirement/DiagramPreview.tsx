@@ -20,6 +20,11 @@ function loadMermaid() {
       startOnLoad: false,
       // AI-written labels are data: no HTML, scripts or click handlers
       securityLevel: "strict",
+      // Labels as SVG text, not HTML boxes: HTML labels were measured too small in
+      // the browser and came out clipped ("Alph" for "Alpha"); SVG text is sized
+      // the same way everywhere
+      htmlLabels: false,
+      flowchart: { htmlLabels: false },
       theme: "base",
       fontFamily: getComputedStyle(document.body).fontFamily,
       themeVariables: {

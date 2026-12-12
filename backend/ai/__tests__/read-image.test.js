@@ -20,6 +20,16 @@ test("the image prompt asks for a transcription plus diagrams, in the image's la
   assert.match(prompt, /"spec\.png"/);
 });
 
+test("a PDF page gets the same rules; only the request names it as one page (D-043)", () => {
+  const image = readImagePrompt({ fileName: "a.png", images: [{ mimeType: "image/png" }] }, []);
+  const page = readImagePrompt({ fileName: "spec.pdf (page 3)", images: [{ mimeType: "application/pdf" }] }, []);
+
+  assert.equal(page.system, image.system);
+  assert.match(page.prompt, /Read the attached PDF page "spec\.pdf \(page 3\)"/);
+  assert.match(page.prompt, /read only this page/);
+  assert.match(image.prompt, /Read the attached image "a\.png"/);
+});
+
 test("the image prompt skips page furniture and rejoins split words, but keeps the exact text (Test 8)", () => {
   const { system } = readImagePrompt({ fileName: "book-page.jpg" }, []);
 

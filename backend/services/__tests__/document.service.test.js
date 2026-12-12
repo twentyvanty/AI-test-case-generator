@@ -8,6 +8,7 @@ import {
   isImageFile,
   readImageText,
   imageTextWithDiagrams,
+  joinQuotedLines,
 } from "../document.service.js";
 import { createMockProvider } from "../../ai/providers/mock.provider.js";
 
@@ -136,4 +137,41 @@ test("image diagrams become fenced Mermaid blocks under their title, after the t
   // The mock reader returns a diagram, so the page preview can be tried without real AI
   const result = await readImageText("a.png", PNG, mock());
   assert.match(result.text, /Diagram: Password reset flow\n```mermaid\nflowchart TD\n/);
+});
+
+test("a line break inside a quoted Mermaid label becomes a space (gemini-3.5-flash, ATM chart)", () => {
+  const read = [
+    "flowchart TD",
+    '  A1["Insert card"] -- "Getting',
+    'information" --> A2["Enter PIN"]',
+    '  A3 -- "Disapproved',
+    "[balance < amount]\" --> A4",
+    '  A2 --> A3["Validating PIN"]',
+  ].join("\n");
+
+  assert.equal(
+    joinQuotedLines(read),
+    [
+      "flowchart TD",
+      '  A1["Insert card"] -- "Getting information" --> A2["Enter PIN"]',
+      '  A3 -- "Disapproved [balance < amount]" --> A4',
+      '  A2 --> A3["Validating PIN"]',
+    ].join("\n")
+  );
+  assert.match(imageTextWithDiagrams({ text: "", diagrams: [{ title: "ATM", mermaid: read }] }), /"Getting information"/);
+});
+
+test("an unclosed quote that never closes leaves the lines as they were", () => {
+  const broken = ['flowchart TD', '  A1["Start] --> A2', "  A2 --> A3", "  A3 --> A4", "  A4 --> A5", "  A5 --> A6"].join("\n");
+
+  assert.equal(joinQuotedLines(broken), broken);
+});
+
+test("<br> in a label is joined too; Thai is joined without a space (gemini-3.5-flash, Thai swimlane)", () => {
+  assert.equal(
+    joinQuotedLines('  A1["บันทึกข้อมูลคำขอ<br/>งบประมาณ"] --> B3["นำข้อมูลแผน<br/>excel เข้าแผน"]'),
+    '  A1["บันทึกข้อมูลคำของบประมาณ"] --> B3["นำข้อมูลแผน excel เข้าแผน"]'
+  );
+  assert.equal(joinQuotedLines('  A1 -- "Getting <BR> information" --> A2'), '  A1 -- "Getting information" --> A2');
+  assert.equal(joinQuotedLines('  A1["ตรวจสอบคำขอ\nงบประมาณ"]'.replace("\\n", "\n")), '  A1["ตรวจสอบคำของบประมาณ"]');
 });

@@ -4,6 +4,34 @@ Newest entries first. Each entry records the goal, what was built, the decisions
 
 ---
 
+## 2026-12-09 — Hybrid PDF reading (D-043, Part B)
+
+**Goal.** Stop losing scanned pages and diagrams in PDFs: code still reads every page, and the vision AI reads only the pages code can't (scans automatically, pictures and drawings when the tester chooses).
+
+**What was built**
+- **Per-page reading** (`services/document.service.js`): `readPdfPages` gives each page its text, a 60-character preview and a tag (`empty` / `picture` / `drawing` / none) from pdf.js's operator list; `pdfPagesText` joins pages with a blank line, AI pages under `[Page N — read by AI]`.
+- **AI page reading** (`services/pdf-pages.service.js`, `pdf-lib` 1.17.1): `splitPage` cuts one page out; `readPdfPagesWithAi` reads pages with `readRequirementImage` (3 at a time, each logged in `ImageRead`); `readPdfDocument` auto-reads up to 10 empty pages on upload; `parsePageNumbers` checks the chooser's pages (1–10, in range, no duplicates). `loadPdf` refuses broken or password-protected PDFs (pdf-lib alone "opens" some broken files).
+- **Providers:** OpenRouter sends a PDF as a `file` part plus the `file-parser` plugin (`native`), only when a PDF is attached; Gemini needed no change. The reader prompt gains "single pages of PDF documents", and a PDF request says to read only that page. The mock says "PDF page".
+- **API:** `extract-text` returns `pages` for PDFs; new `POST /api/documents/read-pdf-pages` (OpenAPI updated).
+- **Frontend:** `utils/pdfPages.ts` (builds the block exactly like the backend), `PdfPageChooser` (suggested pages first, never pre-ticked, max 10, "Select the suggested pages"), file row badge "AI: p. 2, 3" and a "Read pages with AI" link, `Attachment.blocks` (a PDF can own two blocks), EN/TH strings.
+
+**Decisions.** Scans are read automatically because code gets nothing from them; pictures and drawings are only suggested because tags can't tell a diagram from a table's lines or a logo. Native PDF instead of rendering to PNG: no canvas in Node, and the model also gets the text layer. If the tester edited the PDF's block, AI pages are appended as their own block so nothing typed is overwritten. Page breaks now always give one blank line (small whitespace change for text-only PDFs).
+
+**How it was checked**
+- Backend `npm test`: 186 pass. New tests build their PDFs with pdf-lib: page tags, joining, splitting, damaged PDFs, page-number checks, pages sent as one-page PDFs, per-page failure, auto-read limit of 10, the OpenRouter file part/plugin only for PDFs, and the PDF prompt.
+- Frontend lint, `tsc`, build; the block helpers were checked against the backend's `pdfPagesText` (same output).
+- Browser (headless Chrome, harness with the real `RequirementPage`, the real controllers and the mock AI, no login, no database writes): upload → page 2 read automatically; chooser → page 3 replaced in place and its diagram drawn; edited block → page 4 added as its own block with a note; removing the file removed only the unedited block. EN, TH and phone width.
+
+**First paid check (2026-12-11, `google/gemini-3.5-flash` via OpenRouter).** The ATM book page (Software Testing p. 410) was tagged `drawing`; read with the chooser, the PDF `file` part was accepted and all 13 states, 14 transitions and both guards were correct. The diagram couldn't be drawn: Flash kept the picture's line breaks inside quoted labels (`"Getting⏎information"`), which Mermaid rejects, and the per-line `<`/`>` escaping then also escaped `-->` on the second line. Fixed in code, not in the prompt: a line with an unclosed quote is joined to the next with a space (up to 3 lines), both when a read is saved (`joinQuotedLines`, backend) and when drawing (`mermaidBlocks.ts`), so saved text and hand edits draw too. Carbon had written each label on one line.
+
+The labels then drew clipped in the tester's browser ("Alph" for "Alpha"): Mermaid's HTML label boxes were measured too small. Fixed by drawing labels as SVG text (`htmlLabels: false`), which is also safer.
+
+**Second paid check: a scanned page.** The Thai swimlane PNG exported to a one-page PDF (image only) was tagged `empty` and read automatically on upload (11.2 s; the ATM page took 12.1 s, ≈ 3× faster than Carbon). Boxes, end circle, all 6 arrows (dashed one included) and the 3 lanes were exact, but Flash dropped the pool title and the four phase columns that Carbon kept, and wrote line breaks in labels as `<br/>`. `joinQuotedLines` now also joins `<br>` tags, and joins wrapped Thai without a space (as rule 2 of the reader prompt does), both in the backend and when drawing.
+
+**Left.** Results in the AI Test Log (Test 19).
+
+---
+
 ## 2026-12-09 — Diagrams in requirement images read as Mermaid (D-042, Part A)
 
 **Goal.** Make diagrams read from images easy to check: instead of a prose description, the reader writes each diagram as Mermaid code, and Step 1 draws it so the tester can compare it with the original. Built on `feature/diagram-reading`; Part B (hybrid PDF reading, D-043) follows.

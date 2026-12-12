@@ -724,8 +724,48 @@ const definition = {
             nullable: true,
             description: "Why an image couldn't be read (AI busy, limit reached…); text is then empty",
           },
+          pages: {
+            type: "array",
+            description: "PDFs only (D-043): every page, in order",
+            items: {
+              type: "object",
+              properties: {
+                number: { type: "integer", example: 3 },
+                tag: {
+                  type: "string",
+                  nullable: true,
+                  enum: ["empty", "picture", "drawing", null],
+                  description: "empty = no text (read by AI automatically); picture / drawing = may need the AI; null = normal text",
+                },
+                preview: { type: "string", description: "The first 60 characters read by code" },
+                readBy: { type: "string", enum: ["code", "ai"] },
+                text: { type: "string" },
+                error: { type: "string", nullable: true, description: "Why the AI couldn't read this page" },
+              },
+              required: ["number", "tag", "preview", "readBy", "text", "error"],
+            },
+          },
         },
         required: ["fileName", "size", "text", "readBy", "error"],
+      },
+      PdfPagesRead: {
+        type: "object",
+        properties: {
+          fileName: { type: "string", example: "reset-spec.pdf" },
+          pages: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                number: { type: "integer", example: 2 },
+                text: { type: "string" },
+                error: { type: "string", nullable: true },
+              },
+              required: ["number", "text", "error"],
+            },
+          },
+        },
+        required: ["fileName", "pages"],
       },
     },
     responses: {

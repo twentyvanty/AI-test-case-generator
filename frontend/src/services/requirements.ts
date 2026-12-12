@@ -1,3 +1,4 @@
+import type { PdfPage, PdfPageRead } from "../utils/pdfPages";
 import type { Technique } from "./dashboard";
 import { request } from "./http";
 
@@ -158,6 +159,8 @@ export type ExtractedDocument = {
   readBy: "code" | "ai";
   // Why an image couldn't be read (AI busy, limit reached…); text is then empty
   error: string | null;
+  // PDFs only: every page, read by code or by the AI (D-043)
+  pages?: PdfPage[];
 };
 
 const base = (projectId: number) => `/api/projects/${projectId}/requirements`;
@@ -299,6 +302,19 @@ export function extractText(files: File[]) {
   files.forEach((file) => form.append("files", file));
 
   return request<ExtractedDocument[]>("/api/documents/extract-text", {
+    method: "POST",
+    body: form,
+  });
+}
+
+// Reads chosen pages of a PDF with the vision AI (D-043). The PDF is sent again:
+// files are never stored. At most 10 pages; each can take up to a minute.
+export function readPdfPages(file: File, pages: number[]) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("pages", pages.join(","));
+
+  return request<{ fileName: string; pages: PdfPageRead[] }>("/api/documents/read-pdf-pages", {
     method: "POST",
     body: form,
   });
