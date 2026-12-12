@@ -1,0 +1,16 @@
+# Caddy gets and renews a free HTTPS certificate (Let's Encrypt) for SERVER_HOST.
+{$SERVER_HOST} {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy backend:5001
+	}
+
+	handle /auth/* {
+		reverse_proxy keycloak:8080
+	}
+
+	handle {
+		respond "AI Test Case Generator server. The app itself is on Vercel." 200
+	}
+}
