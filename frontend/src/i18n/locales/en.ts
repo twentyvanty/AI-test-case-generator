@@ -348,6 +348,19 @@ const en = {
         "The details changed after the test cases were generated. Existing scenarios and test cases stay as they are; add or generate more scenarios in step 2 for anything new.",
     },
 
+    requirementDraft: {
+      restored: "Restored your unsaved changes from {{time}}. Save the draft to keep them.",
+      changedSince:
+        "The saved version was changed after these changes were made, e.g. on another computer. Check before saving.",
+      discard: "Discard changes",
+      leaveTitle: "Leave without saving?",
+      leaveDescription:
+        "Your changes to this requirement aren't saved yet. They stay in this browser and come back when you open it again, but your team and the AI steps only see saved changes.",
+      stay: "Stay",
+      leave: "Leave",
+      saveAndLeave: "Save and leave",
+    },
+
     specificationFiles: {
       reading: "Reading {{name}}…",
       readingImage: "Reading {{name}} with AI… this can take up to a minute.",

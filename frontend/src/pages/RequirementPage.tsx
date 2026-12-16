@@ -11,6 +11,7 @@ import {
   suggestTechniques,
   TECHNIQUE_KEYS,
   updateRequirement,
+  type TechniqueKey,
   type RequirementDetail,
   type RequirementStatus,
   type TechniqueSuggestion,
@@ -35,6 +36,13 @@ import PageHeader from "../components/ui/PageHeader";
 import Spinner from "../components/ui/Spinner";
 import { ApiError } from "../services/http";
 import { isImageFileName } from "../utils/files";
+import {
+  clearDraft,
+  loadDraft,
+  saveDraft,
+  type RequirementDraft,
+} from "../utils/requirementDrafts";
+import DraftRestoredNote from "../components/requirement/DraftRestoredNote";
 
 const EMPTY_FORM: RequirementForm = { title: "", text: "", techniques: [] };
 
@@ -57,6 +65,16 @@ const splitFileNames = (sourceFileName: string | null): Attachment[] =>
     .split(", ")
     .filter(Boolean)
     .map((fileName) => ({ fileName, size: null, block: null, readByAi: isImageFileName(fileName) }));
+
+// A browser draft (D-044) as the form it holds. Techniques are checked against
+// today's list, in case one was renamed since.
+const formFromDraft = (draft: RequirementDraft): RequirementForm => ({
+  title: draft.form.title,
+  text: draft.form.text,
+  techniques: draft.form.techniques.filter((key): key is TechniqueKey =>
+    TECHNIQUE_KEYS.includes(key as TechniqueKey)
+  ),
+});
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -83,6 +101,15 @@ function RequirementPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   // "The generation has finished", after a "Still generating…" wait
   const [finishedNotice, setFinishedNotice] = useState(false);
+  // A browser draft was put back into the form (D-044)
+  const [restoredDraft, setRestoredDraft] = useState<{ savedAt: string; changedSince: boolean } | null>(
+    null
+  );
+  // A link inside the app was clicked with unsaved changes: where it leads
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  // Drafts are only written once the restore check has run, so an empty form
+  // never overwrites the draft it's about to restore
+  const [draftChecked, setDraftChecked] = useState(false);
 
   // The requirement on screen. After the first save the URL changes from "new"
   // to the new number — this stops that change from reloading the page.
@@ -103,9 +130,24 @@ function RequirementPage() {
 
         shownNumber.current = data.number;
         setDetail(data);
-        setForm({ title: data.title, text: data.text, techniques: data.techniques });
-        setAttachments(splitFileNames(data.sourceFileName));
         setSuggestions([]);
+
+        // Unsaved changes kept in this browser come back (D-044)
+        const draft = loadDraft(projectId, data.number);
+
+        if (draft) {
+          setForm(formFromDraft(draft));
+          setAttachments(draft.attachments);
+          setRestoredDraft({
+            savedAt: draft.savedAt,
+            changedSince: draft.baseUpdatedAt !== data.updatedAt,
+          });
+        } else {
+          setForm({ title: data.title, text: data.text, techniques: data.techniques });
+          setAttachments(splitFileNames(data.sourceFileName));
+        }
+
+        setDraftChecked(true);
       })
       .catch((error) => {
         console.error("Failed to load requirement:", error);
@@ -125,6 +167,25 @@ function RequirementPage() {
     };
   }, [projectId, number]);
 
+  // A new requirement: its draft, if any, comes back at once (D-044)
+  useEffect(() => {
+    if (number !== null) {
+      return;
+    }
+
+    const draft = loadDraft(projectId, null);
+
+    if (draft) {
+      setForm(formFromDraft(draft));
+      setAttachments(draft.attachments);
+      setRestoredDraft({ savedAt: draft.savedAt, changedSince: false });
+    }
+
+    setDraftChecked(true);
+    // Only when the page opens on "new"; the first save changes the URL itself
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
+
   // The current step lives in the URL (?step=scenarios) so refresh/back keep it
   const [searchParams, setSearchParams] = useSearchParams();
   const stepParam = searchParams.get("step") as Step;
@@ -140,6 +201,137 @@ function RequirementPage() {
     form.text.trim() !== detail.text ||
     !sameList(form.techniques, detail.techniques) ||
     sourceFileName !== detail.sourceFileName;
+  const hasContent =
+    form.title.trim() !== "" ||
+    form.text.trim() !== "" ||
+    form.techniques.length > 0 ||
+    attachments.length > 0;
+  const draftNumber = detail?.number ?? null;
+  const baseUpdatedAt = detail?.updatedAt ?? null;
+
+  // Keep unsaved Step 1 changes in this browser, half a second after the last
+  // change; remove the draft once there's nothing unsaved (D-044)
+  useEffect(() => {
+    if (!draftChecked) {
+      return;
+    }
+
+    if (!isDirty || !hasContent) {
+      clearDraft(projectId, draftNumber);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      saveDraft(projectId, draftNumber, {
+        baseUpdatedAt,
+        form,
+        // Files themselves can't be kept: their names and text blocks only
+        attachments: attachments.map(({ fileName, size, block, readByAi }) => ({
+          fileName,
+          size,
+          block,
+          readByAi,
+        })),
+      });
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [draftChecked, isDirty, hasContent, projectId, draftNumber, baseUpdatedAt, form, attachments]);
+
+  // The browser's own "Leave site?" while there are unsaved changes or files are
+  // still being read (an AI read's answer would be lost)
+  const warnOnLeave = (isDirty && hasContent) || readingFiles.length > 0;
+
+  useEffect(() => {
+    if (!warnOnLeave) {
+      return;
+    }
+
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      // Older browsers need this to show the dialog
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [warnOnLeave]);
+
+  // Inside the app (e.g. "Back to project"), "Leave site?" doesn't apply: the page
+  // isn't unloaded. Clicks on links to other pages are caught first, so the
+  // tester can save, stay or leave (D-044). Buttons that navigate after saving
+  // (Draft scenarios, Delete) aren't links and aren't affected.
+  useEffect(() => {
+    if (!warnOnLeave) {
+      return;
+    }
+
+    const catchLeavingClick = (event: MouseEvent) => {
+      // A new tab or window (Ctrl/⌘/Shift-click, middle click) leaves this page as it is
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+
+      const link = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+
+      if (!link || link.target === "_blank" || link.hasAttribute("download")) {
+        return;
+      }
+
+      const url = new URL(link.href, window.location.href);
+
+      // Other sites are covered by "Leave site?"; the same page (e.g. a step tab) isn't leaving
+      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) {
+        return;
+      }
+
+      // Before React Router's own click handler sees it
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaveTo(`${url.pathname}${url.search}${url.hash}`);
+    };
+
+    document.addEventListener("click", catchLeavingClick, true);
+    return () => document.removeEventListener("click", catchLeavingClick, true);
+  }, [warnOnLeave]);
+
+  const leaveWithoutSaving = () => {
+    const target = leaveTo;
+    setLeaveTo(null);
+
+    if (target) {
+      navigate(target);
+    }
+  };
+
+  const saveAndLeave = () => {
+    const target = leaveTo;
+    setLeaveTo(null);
+
+    run("saving", async () => {
+      await save();
+
+      if (target) {
+        navigate(target);
+      }
+    });
+  };
+
+  // Back to the saved version (or an empty form) and forget the draft
+  const discardDraft = () => {
+    clearDraft(projectId, draftNumber);
+    setRestoredDraft(null);
+    setFileProblems([]);
+
+    if (detail) {
+      setForm({ title: detail.title, text: detail.text, techniques: detail.techniques });
+      setAttachments(splitFileNames(detail.sourceFileName));
+    } else {
+      setForm(EMPTY_FORM);
+      setAttachments([]);
+    }
+  };
+
   const hasScenarios = (detail?.scenarioCount ?? 0) > 0;
   // D-029: scenarios with test cases are locked, so they can't be drafted again
   const hasTestCases = (detail?.testCaseCount ?? 0) > 0;
@@ -158,6 +350,9 @@ function RequirementPage() {
     if (!detail) {
       const created = await createRequirement(projectId, input);
 
+      // Saved: the "new" draft has done its job (D-044)
+      clearDraft(projectId, null);
+      setRestoredDraft(null);
       shownNumber.current = created.number;
       setDetail({
         ...created,
@@ -178,6 +373,7 @@ function RequirementPage() {
 
     if (isDirty) {
       const updated = await updateRequirement(projectId, detail.number, input);
+      setRestoredDraft(null);
       setDetail((current) => current && { ...current, ...updated, text: form.text.trim() });
     }
 
@@ -449,6 +645,15 @@ function RequirementPage() {
           )}
           </div>
 
+          {step === "requirement" && restoredDraft && (
+            <DraftRestoredNote
+              savedAt={restoredDraft.savedAt}
+              changedSince={restoredDraft.changedSince}
+              onDiscard={discardDraft}
+              disabled={busy !== null || readingFiles.length > 0}
+            />
+          )}
+
           {step === "requirement" && (
             <RequirementStep
               form={form}
@@ -519,6 +724,26 @@ function RequirementPage() {
           )}
         </>
       )}
+
+      <Modal
+        open={leaveTo !== null}
+        onClose={() => setLeaveTo(null)}
+        title={t("requirementDraft.leaveTitle")}
+        description={t("requirementDraft.leaveDescription")}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setLeaveTo(null)}>
+              {t("requirementDraft.stay")}
+            </Button>
+            <Button variant="secondary" onClick={leaveWithoutSaving}>
+              {t("requirementDraft.leave")}
+            </Button>
+            {complete && !readingFiles.length && busy === null && (
+              <Button onClick={saveAndLeave}>{t("requirementDraft.saveAndLeave")}</Button>
+            )}
+          </>
+        }
+      />
 
       <Modal
         open={confirmDelete}

@@ -1,4 +1,5 @@
 import keycloak from "./keycloak";
+import { clearUserDrafts } from "../utils/requirementDrafts";
 import { AuthContext } from "./AuthContext";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -18,6 +19,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = () => {
+    // Unsaved Step 1 drafts don't stay on a shared computer (D-044)
+    clearUserDrafts();
     keycloak.logout();
   };
 

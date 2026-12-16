@@ -4,6 +4,24 @@ Newest entries first. Each entry records the goal, what was built, the decisions
 
 ---
 
+## 2026-12-16 — Unsaved Step 1 changes kept in the browser (D-044)
+
+**Goal.** Never lose Step 1 work (and paid AI reads) to a reload, closed tab or crash. Branch `feature/step1-autosave`, made from `develop`, so it can be merged before the diagram reading (`feature/diagram-reading`, still in review). The same feature was first built on top of that branch (`feature/autosave-drafts`) and rebuilt here.
+
+**What was built**
+- `utils/requirementDrafts.ts`: save / load / clear a draft per user, project and requirement in localStorage (every call in try/catch; drafts older than 14 days removed); `clearUserDrafts` on logout (`AuthProvider`).
+- `RequirementPage`: restores a draft after loading (or at once for a new requirement), stores the form and attachments 0.5 s after each change while unsaved, removes the draft when nothing is unsaved, on the first save of a new requirement and on Discard; "Leave site?" (`beforeunload`) while unsaved or while files are being read.
+- `DraftRestoredNote`: "Restored your unsaved changes from 14:32", "the saved version was changed after these changes" when `updatedAt` differs, and **Discard changes**. EN/TH strings.
+- "Leave without saving?" dialog for links inside the app (Back to project, the menu): **Stay**, **Leave**, **Save and leave**. Caught by a capture-phase click listener only while there are unsaved changes; `BrowserRouter` has no navigation blocker.
+
+**Decisions.** Browser draft instead of server auto-save, chosen by the tester: generations and the "text changed after drafting" warning use the saved text. Files themselves aren't stored; their text is in the details and is restored.
+
+**How it was checked.** Lint, `tsc`, build. Headless Chrome with a scratchpad harness (real `RequirementPage`, an in-memory requirement API, a stub user): new requirement typed → reload → restored with the note and the "Leave site?" dialog; Discard → empty form, no draft; attached PDF restored as a row with its text; a restored file removed → its text removed too; Save → draft removed; existing requirement edited → restored; an edit elsewhere → "changed since" note; Save → draft removed and the server text holds the edit. EN, TH, phone width (on the first build). Leave dialog: unsaved → Back to project → dialog; Stay keeps the page; Leave goes (draft kept); Save and leave creates the requirement, then goes (draft removed); nothing unsaved → no dialog.
+
+**Left.** When `feature/diagram-reading` is merged after this, the draft must also keep its PDF page lists and several blocks per file.
+
+---
+
 ## 2026-11-16 — Test-case batches of 12 (D-041)
 
 **Goal.** Fewer batches on the paid models, so the shared context (requirement, plan, rules) is resent less often.
